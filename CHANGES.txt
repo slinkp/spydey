@@ -2,6 +2,28 @@
 Changelog
 =========
 
+0.7.0
+-----
+
+* Feature / backward incompatibility:
+Added `--allow-foreign-recursion` option (default: False).
+Only effective when both `--recursive` and `--span-hosts` are used.
+
+New default recursive behavior: we now do NOT follow links from pages
+that are not at the initial domain.
+This is a more sensible default: spydey will find broken links to other
+domains from the initial site, but will not attempt to scrape the
+entire internet :)
+
+The new option must be passed if you want Spydey to actually recursively find
+links on every site it visits.
+
+* Added -x alias for `stop-on-error`
+
+* Bugfix: Do not attempt to open non-http URIs
+
+* Bugfix: Misc exception handling
+
 0.6.1
 -----
 
