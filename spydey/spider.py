@@ -410,6 +410,10 @@ class Spider(object):
             path = path.split("#", 1)[0]
             link = urllib.parse.urlunsplit((scheme, netloc, path, query, fragment))
 
+            if scheme not in ("http", "https"):
+                logger.debug(f"Skipping non-http URL {link}")
+                continue
+
             # We could stand to do some other normalization here, eg.
             # strip trailing slashes from the path - but that breaks
             # referrer logging on a site that redirects 'foo' to 'foo/'.
