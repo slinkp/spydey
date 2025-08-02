@@ -443,6 +443,12 @@ class Spider(object):
                 continue
 
     def get_urls(self, url, response, data):
+        if not self.opts.allow_foreign_recursion:
+            this_domain = urllib.parse.urlparse(url).netloc
+            if this_domain != self.domain:
+                logger.debug(f"Not scraping links from foreign page {url}")
+                return []
+
         logger.debug("getting more urls from %s..." % url)
         if data.strip() and is_html(response):
             tree = lxml.html.document_fromstring(data)
@@ -515,8 +521,15 @@ def get_optparser(argv=None):
         "--span-hosts",
         action="store_true",
         default=False,
-        help="Go to foreign hosts when recursive.",
+        help="Go to foreign hosts when recursive. By default, doesn't parse links from foreign hosts",
     )
+    parser.add_option(
+        "--allow-foreign-recursion",
+        action="store_true",
+        default=False,
+        help="With recursion and --span-hosts, follow links from foreign sites"
+        # TODO explain this better
+        )
     parser.add_option(
         "-w",
         "--wait",
