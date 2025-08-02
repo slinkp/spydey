@@ -20,6 +20,8 @@ import time
 import urllib.parse
 
 
+REQUEST_EXCEPTION = object()
+
 logger = logging.getLogger("spydey")
 try:
     import fabulous.color
@@ -271,7 +273,12 @@ class Spider(object):
             raise StopIteration()
         if self.opts.profile:
             start = time.time()
-        (response, content) = self.http.request(url)
+        try:
+            (response, content) = self.http.request(url)
+        except Exception as e:
+            logger.exception(f"Unhandled exception on url {url}")
+            response = REQUEST_EXCEPTION
+            content = ""
         if self.opts.profile:
             elapsed = time.time() - start
             self.slowest_urls.append((elapsed, url))
@@ -286,19 +293,23 @@ class Spider(object):
 
     def handle_result(self, url, response, data, elapsed):
         # TODO: options to store downloads, report different things, etc.
-        status = response["status"]
-        if int(status) < 300:
-            status = colorizer.green(status)
-            level = logging.INFO
-        elif int(status) < 400:
-            status = colorizer.cyan(status)
-            level = logging.INFO
-        elif int(status) == 404:
-            status = colorizer.magenta(status)
-            level = logging.WARN
-        else:
-            status = colorizer.red(status)
+        if response is REQUEST_EXCEPTION:
+            status = colorizer.red("EXCEPTION")
             level = logging.ERROR
+        else:
+            status = response["status"]
+            if int(status) < 300:
+                status = colorizer.green(status)
+                level = logging.INFO
+            elif int(status) < 400:
+                status = colorizer.cyan(status)
+                level = logging.INFO
+            elif int(status) == 404:
+                status = colorizer.magenta(status)
+                level = logging.WARN
+            else:
+                status = colorizer.red(status)
+                level = logging.ERROR
         status = colorizer.bold(status)
         msg = "%d. %s %s" % (self.fetchcount, status, colorizer.blue(url))
         if self.opts.profile:
@@ -311,14 +322,12 @@ class Spider(object):
         while self.queue:
             try:
                 url = self.queue.pop()
-                try:
-                    response, data, elapsed = self.fetch_one(url)
-                except AttributeError:
-                    # httplib2 bug: socket is None, means no connection.
-                    logger.error("Failure connecting to %s" % url)
-                    continue
+                response, data, elapsed = self.fetch_one(url)
             except StopIteration:
                 break
+            if response is REQUEST_EXCEPTION:
+                logger.error(f"Error fetching {url}")
+                continue
 
             # Might be following a redirect. Need to fix our idea of
             # URL since we use that to fix relative links...
@@ -337,10 +346,13 @@ class Spider(object):
                     response, data, elapsed = self.fetch_one(newurl)
                 except StopIteration:
                     break
+                if response is REQUEST_EXCEPTION:
+                    logger.error(f"Error fetching {newurl} during redirect")
+                    break
                 url = newurl
 
-            if self.opts.stop_on_error and response.status >= 400:
-                logger.warn("Bailing out on first HTTP error")
+            if self.opts.stop_on_error and (response is REQUEST_EXCEPTION or response.status >= 400):
+                logger.warn("Bailing out on first failure")
                 break
 
             if self.opts.recursive:
