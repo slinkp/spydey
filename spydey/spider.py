@@ -571,7 +571,7 @@ def get_optparser(argv=None):
         help="Maximum number of requests to make before exiting. (-1 used with --traversal=pattern means exit when out of new patterns)",
     )
     parser.add_option(
-        "--stop-on-error",
+        "-x", "--stop-on-error",
         default=False,
         action="store_true",
         help="Stop after the first HTTP error (response code 400 or greater).",
