@@ -10,3 +10,4 @@ build/
 *pdm-python
 pdm.lock
 
+.aider*
